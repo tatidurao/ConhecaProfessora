@@ -817,7 +817,7 @@
       // Baixar JPG de alta qualidade
       btnDownloadJpg.addEventListener('click', async () => {
         if (typeof html2canvas !== 'function') {
-          showToast('Use Imprimir / Salvar PDF para exportar.');
+          showToast('Não foi possível carregar o gerador de imagem. Verifique a internet e tente novamente.');
           return;
         }
 
@@ -849,16 +849,29 @@
             }
           });
 
-          const link = document.createElement('a');
           const safeName = (inputName.value.trim() || 'professora')
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, '-');
+
+          // Blob/URL temporária funciona melhor em navegadores de celular
+          // do que data URLs, que podem ser bloqueadas pelo download móvel.
+          const blob = await new Promise((resolve) => {
+            canvas.toBlob(resolve, 'image/jpeg', 0.95);
+          });
+          if (!blob) throw new Error('Não foi possível criar a imagem.');
+
+          const link = document.createElement('a');
+          const imageUrl = URL.createObjectURL(blob);
           link.download = `conheca-a-${safeName}.jpg`;
-          link.href = canvas.toDataURL('image/jpeg', 0.95);
+          link.href = imageUrl;
+          link.style.display = 'none';
+          document.body.appendChild(link);
           link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(imageUrl), 1000);
           showToast('Card JPG baixado! 🎉');
         } catch (err) {
-          showToast('Erro ao gerar JPG. Tente Imprimir / PDF.');
+          showToast('Erro ao gerar a imagem. Tente novamente no celular.');
         } finally {
           btnDownloadJpg.disabled = false;
           btnDownloadJpg.innerHTML = originalText;
