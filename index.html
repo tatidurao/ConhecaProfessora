@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conheça a Professora — Gerador de Card</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- html2canvas para exportação em JPG de alta qualidade -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" referrerpolicy="no-referrer"></script>
+
+  <!-- Fontes fofas e cursivas para o card e interface -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Pacifico&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-page: #fdf6f9;
+      --pastel-pink: #f6b8c4;
+      --pastel-blue: #cfe8ee;
+      --pastel-green: #cbe5d0;
+      --pastel-yellow: #f9e6a6;
+      --pastel-lavender: #dcd2f5;
+      --ink: #2b2630;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(246, 184, 196, 0.35), transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(207, 232, 238, 0.45), transparent 45%),
+        radial-gradient(circle at 50% 95%, rgba(203, 229, 208, 0.4), transparent 50%),
+        var(--bg-page);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    .font-cursive {
+      font-family: 'Pacifico', cursive;
+    }
+
+    .font-cute {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Letras coloridas em tons pastéis com contorno suave */
+    .pastel-letter {
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      display: inline-block;
+      -webkit-text-stroke: 2px #3b3342;
+      paint-order: stroke fill;
+      text-shadow: 0 3px 0 rgba(59, 51, 66, 0.14);
+      line-height: 1;
+    }
+
+    /* Card em proporção retrato próxima ao A4 */
+    .card-sheet {
+      width: 100%;
+      max-width: 560px;
+      min-width: 0;
+      aspect-ratio: 1 / 1.414;
+      background: #ffffff;
+      border-radius: 22px;
+      box-shadow:
+        0 20px 50px rgba(59, 51, 66, 0.12),
+        0 2px 8px rgba(59, 51, 66, 0.06);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 22px 24px 16px;
+    }
+
+    /* Borda de florzinhas para a caixa BEM-VINDOS */
+    .flower-border-box {
+      position: relative;
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 14px 18px 12px;
+      box-shadow: inset 0 0 0 2px rgba(246, 184, 196, 0.35);
+    }
+
+    /* Washi tape / fita adesiva no topo de "Sobre mim" */
+    .washi-tape {
+      background:
+        repeating-linear-gradient(
+          -45deg,
+          rgba(255, 255, 255, 0.45),
+          rgba(255, 255, 255, 0.45) 6px,
+          rgba(225, 168, 138, 0.25) 6px,
+          rgba(225, 168, 138, 0.25) 12px
+        ),
+        #e9c4a6;
+      border-radius: 4px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Recorte serrilhado sutil na base de Sobre mim */
+    .sobre-mim-card {
+      background: #cfe8ee;
+      border-radius: 14px 14px 6px 6px;
+      position: relative;
+    }
+
+    .sobre-mim-card::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -6px;
+      height: 10px;
+      background:
+        linear-gradient(-45deg, #ffffff 5px, transparent 0),
+        linear-gradient(45deg, #ffffff 5px, transparent 0);
+      background-size: 12px 10px;
+    }
+
+    /* Área editável dentro do card */
+    .card-editable {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 0;
+      box-sizing: border-box;
+      display: block;
+      background: transparent;
+      border: 1.5px dashed transparent;
+      padding-bottom: 8px;
+      border-radius: 10px;
+      resize: none;
+      outline: none;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: pre-wrap;
+      text-indent: 0;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    /* Evita que o texto fique deslocado ou cortado ao gerar JPG/PDF. */
+    .card-editable::-webkit-scrollbar {
+      display: none;
+    }
+
+    .card-editable::placeholder {
+      color: rgba(71, 85, 105, 0.7);
+    }
+
+    .card-editable[contenteditable="true"]:empty::before {
+      content: attr(data-placeholder);
+      color: rgba(71, 85, 105, 0.7);
+      pointer-events: none;
+    }
+
+    @media (max-width: 420px) {
+      body {
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+      }
+
+      .card-sheet {
+        border-radius: 16px;
+        padding: 14px 12px 12px;
+        aspect-ratio: 1 / 1.65;
+      }
+
+      .card-sheet .grid-cols-12 {
+        gap: 7px;
+      }
+
+      .card-sheet .flower-border-box {
+        padding: 9px 9px 8px;
+        min-height: 145px;
+      }
+
+      .card-sheet .happy-card {
+        min-height: 92px;
+      }
+
+      .card-sheet .favorites-card {
+        min-height: 170px;
+      }
+
+      .card-sheet .sobre-mim-card {
+        padding-left: 8px;
+        padding-right: 8px;
+      }
+
+      .card-sheet #cardWelcome,
+      .card-sheet #cardHappy,
+      .card-sheet #cardFavorites {
+        font-size: 7.5px !important;
+        line-height: 1.1 !important;
+      }
+
+      .card-sheet #cardWelcome {
+        min-height: 70px;
+      }
+
+      .card-sheet #cardHappy {
+        min-height: 45px;
+      }
+
+      .card-sheet #cardFavorites {
+        min-height: 90px;
+      }
+
+      .card-sheet .relative.flex.items-center.justify-center.flex-1.min-h-\[155px\] {
+        min-height: 125px;
+      }
+    }
+
+    .card-editable:hover,
+    .card-editable:focus {
+      border-color: rgba(139, 92, 246, 0.45);
+      background: rgba(255, 255, 255, 0.45);
+    }
+
+    /* Toast de feedback */
+    .toast-msg {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* Impressão / Salvar PDF em A4 retrato */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+
+      body {
+        background: #ffffff !important;
+        margin: 0;
+        padding: 0;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .print-wrapper {
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+      }
+
+      .card-sheet {
+        max-width: 100% !important;
+        width: 190mm !important;
+        height: 277mm !important;
+        aspect-ratio: auto !important;
+        box-shadow: none !important;
+        border-radius: 12px !important;
+        padding: 10mm 11mm 7mm !important;
+      }
+
+      .card-editable {
+        border-color: transparent !important;
+        background: transparent !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen py-5 px-3 sm:px-6">
+
+  <!-- Cabeçalho da aplicação (oculto na impressão) -->
+  <header class="no-print max-w-6xl mx-auto mb-5 text-center">
+    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/80 border border-pink-200 shadow-sm text-xs sm:text-sm font-medium text-rose-700 mb-2">
+      <span>🌸</span>
+      <span>Card Escolar Editável • Pronto para Imprimir</span>
+    </div>
+    <h1 class="font-cute text-2xl sm:text-4xl font-bold text-slate-800 tracking-tight">
+      Conheça a <span class="text-rose-500">Professora</span>
+    </h1>
+    <p class="text-xs sm:text-sm text-slate-600 mt-1 max-w-xl mx-auto">
+      Carregue sua foto direto do celular, ajuste o enquadramento, preencha seus recadinhos e baixe sua imagem em JPG.
+    </p>
+  </header>
+
+  <!-- Abas rápidas para mobile -->
+  <div class="no-print flex lg:hidden max-w-md mx-auto mb-4 bg-white/90 p-1.5 rounded-2xl border border-pink-100 shadow-sm gap-1.5">
+    <button id="tabEditor" type="button" class="flex-1 py-2.5 px-3 rounded-xl text-sm font-semibold bg-rose-500 text-white shadow-sm transition">
+      ✏️ Editar Dados
+    </button>
+    <button id="tabPreview" type="button" class="flex-1 py-2.5 px-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-rose-50 transition">
+      👀 Ver Card
+    </button>
+  </div>
+
+  <!-- Layout principal responsivo -->
+  <main class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- PAINEL DE EDIÇÃO (Esquerda no desktop) -->
+    <section id="editorPanel" class="no-print lg:col-span-5 bg-white/95 backdrop-blur rounded-3xl border border-pink-100 shadow-lg p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-pink-100 pb-3">
+        <h2 class="font-cute text-lg font-bold text-slate-800 flex items-center gap-2">
+          <span>✨</span> Personalizar Card
+        </h2>
+        <button id="btnReset" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          Restaurar exemplo
+        </button>
+      </div>
+
+      <!-- Foto da professora -->
+      <div class="bg-rose-50/70 rounded-2xl p-3.5 border border-rose-100 space-y-3">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold uppercase tracking-wider text-rose-700">Foto da Professora</label>
+          <span class="text-[11px] text-rose-600">Galeria ou Câmera</span>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <label class="flex-1 min-w-[140px] cursor-pointer inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            <span>📷</span>
+            <span>Carregar Foto</span>
+            <input id="photoInput" type="file" accept="image/*" capture="user" class="hidden" />
+          </label>
+          <button id="btnRemovePhoto" type="button" class="py-2.5 px-3 rounded-xl bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold transition">
+            Remover
+          </button>
+        </div>
+
+        <!-- Controles de zoom e posição -->
+        <div id="photoControls" class="space-y-2 pt-1">
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-600 mb-0.5">
+              <span>Zoom</span>
+              <span id="zoomLabel">100%</span>
+            </div>
+            <input id="zoomRange" type="range" min="1" max="2.5" step="0.05" value="1" class="w-full accent-rose-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-600 mb-0.5">
+                <span>Horizontal</span>
+                <span id="posXLabel">0px</span>
+              </div>
+              <input id="posXRange" type="range" min="-90" max="90" step="2" value="0" class="w-full accent-rose-500" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-600 mb-0.5">
+                <span>Vertical</span>
+                <span id="posYLabel">0px</span>
+              </div>
+              <input id="posYRange" type="range" min="-90" max="90" step="2" value="0" class="w-full accent-rose-500" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nome da professora -->
+      <div>
+        <label for="inputName" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+          Nome no arco circular
+        </label>
+        <input id="inputName" type="text" placeholder="Ex: PROFESSORA ADRIELE"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-200 outline-none text-sm bg-white" />
+      </div>
+
+      <!-- Boas-vindas -->
+      <div>
+        <label for="inputWelcome" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+          Mensagem de Boas-vindas
+        </label>
+        <textarea id="inputWelcome" rows="3"
+          class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-200 outline-none text-sm bg-white resize-none"></textarea>
+      </div>
+
+      <!-- Sobre mim -->
+      <div>
+        <label for="inputAbout" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+          Sobre mim
+        </label>
+        <textarea id="inputAbout" rows="3" placeholder="Conte um pouquinho sobre sua formação, família, hobbies..."
+          class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-sky-400 focus:ring-2 focus:ring-sky-200 outline-none text-sm bg-white resize-none"></textarea>
+      </div>
+
+      <!-- O que me deixa feliz -->
+      <div>
+        <label for="inputHappy" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+          O que me deixa feliz
+        </label>
+        <textarea id="inputHappy" rows="2" placeholder="Ver o sorriso da turminha, abraços, música..."
+          class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 outline-none text-sm bg-white resize-none"></textarea>
+      </div>
+
+      <!-- Favoritos -->
+      <div>
+        <label for="inputFavorites" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+          Favoritos (dentro da flor)
+        </label>
+        <textarea id="inputFavorites" rows="3" placeholder="Cor: rosa, Comida: pizza, Livro: O Pequeno Príncipe..."
+          class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-pink-400 focus:ring-2 focus:ring-pink-200 outline-none text-sm bg-white resize-none"></textarea>
+      </div>
+
+      <!-- Botões de exportação -->
+      <div class="pt-2 grid grid-cols-1 gap-2.5">
+        <button id="btnDownloadJpg" type="button"
+          class="py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-semibold text-sm shadow-md shadow-rose-200 flex items-center justify-center gap-2 transition active:scale-[0.99]">
+          <span>🖼️</span>
+          <span>Baixar JPG</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- PRÉVIA DO CARD (Direita no desktop) -->
+    <section id="previewPanel" class="print-wrapper lg:col-span-7 flex flex-col items-center">
+      <div id="cardToExport" class="card-sheet select-none">
+
+        <!-- Cabeçalho decorativo -->
+        <div class="text-center mb-1">
+          <div class="font-cursive text-[32px] sm:text-[38px] text-[#1f1b24] leading-none tracking-wide">
+            Conheça a
+          </div>
+          <div class="flex items-center justify-center gap-2 mt-1">
+            <!-- Ilustração SVG fofa de maçã e livros -->
+            <svg class="w-12 h-10 shrink-0" viewBox="0 0 90 72" fill="none" aria-hidden="true">
+              <!-- Maçã -->
+              <path d="M22 31C14 31 9 38 11 49C13 58 19 64 24 64C27 64 28 62 30 62C32 62 33 64 36 64C41 64 46 58 47 49C48 38 42 31 35 31C32 31 30 33 28.5 33C27 33 25 31 22 31Z" fill="#f39aa8" stroke="#3b3342" stroke-width="2.4"/>
+              <path d="M29 33C29 26 32 21 36 19" stroke="#6b4e3d" stroke-width="3" stroke-linecap="round"/>
+              <path d="M31 25C37 21 43 22 45 26C40 29 35 29 31 25Z" fill="#a8dfb8" stroke="#3b3342" stroke-width="2"/>
+              <!-- Livros empilhados/lado a lado -->
+              <rect x="49" y="20" width="11" height="42" rx="2.5" fill="#cfe8ee" stroke="#3b3342" stroke-width="2.2"/>
+              <rect x="60" y="26" width="11" height="36" rx="2.5" fill="#f9e6a6" stroke="#3b3342" stroke-width="2.2"/>
+              <rect x="71" y="31" width="11" height="31" rx="2.5" fill="#dcd2f5" stroke="#3b3342" stroke-width="2.2"/>
+            </svg>
+
+            <!-- Letras coloridas PROFESSORA -->
+            <div class="flex flex-wrap justify-center items-center gap-[1px] sm:gap-[2px]" aria-label="PROFESSORA">
+              <span class="pastel-letter text-[24px] sm:text-[31px]" style="color:#f6b8c4;">P</span>
+              <span class="pastel-letter text-[24px] sm:text-[31px]" style="color:#f9e6a6;">R</span>
+              <span class="pastel-letter text-[24px] sm:text-[31px]" style="color:#cfe8ee;">O</span>
+              <span class="pastel-letter text-[24px] sm:text-[31px]" style="color:#cbe5d0;">F</span>
+              <span class="pastel-letter text-[24px] sm:text-[31px]" style="color:#dcd2f5;">E</span>
+              <span class="pastel-letter text-[24px] sm:text-[31px]" style="color:#fbd3b2;">S</span>
+              <span class="pastel-letter text-[24px] sm:text-[31px]" style="color:#f6b8c4;">S</span>
+              <span class="pastel-letter text-[24px] sm:text-[31px]" style="color:#cfe8ee;">O</span>
+              <span class="pastel-letter text-[24px] sm:text-[31px]" style="color:#f9e6a6;">R</span>
+              <span class="pastel-letter text-[24px] sm:text-[31px]" style="color:#cbe5d0;">A</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Corpo principal em 2 colunas -->
+        <div class="grid grid-cols-12 gap-3 flex-1 items-stretch mt-1">
+
+          <!-- Coluna Esquerda: Foto circular com texto curvo + Sobre mim -->
+          <div class="col-span-6 flex flex-col justify-between gap-2.5">
+
+            <!-- Foto circular + arco de texto -->
+            <div class="relative flex items-center justify-center pt-1">
+              <svg class="w-full max-w-[235px] aspect-square overflow-visible" viewBox="0 0 240 240">
+                <defs>
+                  <path id="nameArcPath" d="M 24,126 A 96,96 0 1,1 216,126" />
+                  <clipPath id="photoCircleClip">
+                    <circle cx="120" cy="134" r="76" />
+                  </clipPath>
+                </defs>
+
+                <!-- Texto curvo ao redor -->
+                <text fill="#231f27" font-family="Fredoka, sans-serif" font-weight="700" font-size="17.5" letter-spacing="1.6">
+                  <textPath id="curvedNameText" href="#nameArcPath" startOffset="50%" text-anchor="middle">
+                    NOME DA PROFESSORA
+                  </textPath>
+                </text>
+
+                <!-- Fundo padrão da paisagem caso não haja foto -->
+                <g clip-path="url(#photoCircleClip)">
+                  <rect x="40" y="54" width="160" height="160" fill="#d9eff7" />
+                  <ellipse cx="120" cy="96" rx="22" ry="11" fill="#ffffff" />
+                  <path d="M35,178 Q88,148 145,172 T215,168 L215,220 L35,220 Z" fill="#88aa38" />
+
+                  <!-- Imagem carregada pela professora -->
+                  <image id="cardPhotoImage"
+                    href=""
+                    x="44" y="58"
+                    width="152" height="152"
+                    preserveAspectRatio="xMidYMid slice"
+                    style="display:none; transform-box:fill-box; transform-origin:center;" />
+                </g>
+
+                <!-- Borda circular delicada -->
+                <circle cx="120" cy="134" r="76" fill="none" stroke="#b9dce6" stroke-width="3" />
+              </svg>
+            </div>
+
+            <!-- Bloco Sobre mim -->
+            <div class="sobre-mim-card flex-1 px-3 pt-4 pb-3 flex flex-col">
+              <div class="washi-tape mx-auto -mt-6 mb-1.5 px-3.5 py-0.5 font-cute text-xs sm:text-sm font-semibold text-slate-800">
+                Sobre mim:
+              </div>
+              <div id="cardAbout" contenteditable="true" role="textbox" aria-label="Sobre mim"
+                class="card-editable flex-1 text-[11.5px] sm:text-[13px] leading-snug text-slate-800 text-center"
+                data-placeholder="Escreva sobre você..."></div>
+            </div>
+          </div>
+
+          <!-- Coluna Direita: Bem-vindos + O que me deixa feliz + Favoritos -->
+          <div class="col-span-6 flex flex-col justify-between gap-2.5">
+
+            <!-- Caixa BEM-VINDOS com borda de florzinhas SVG -->
+            <div class="flower-border-box">
+              <!-- Florzinhas decorativas ao redor -->
+              <svg class="w-full h-3.5 mb-0.5" viewBox="0 0 240 16" aria-hidden="true">
+                <g id="topFlowers"></g>
+              </svg>
+
+              <div class="text-center font-cute font-bold text-[15px] sm:text-[18px] tracking-wide mb-1">
+                <span style="color:#8cd4e8;">B</span><span style="color:#f6b8c4;">E</span><span style="color:#f4d36b;">M</span><span style="color:#a9d8b5;">-</span><span style="color:#c5b4f0;">V</span><span style="color:#f6b8c4;">I</span><span style="color:#8cd4e8;">N</span><span style="color:#f4d36b;">D</span><span style="color:#a9d8b5;">O</span><span style="color:#f6b8c4;">S</span><span style="color:#c5b4f0;">!</span>
+              </div>
+
+              <div id="cardWelcome" contenteditable="true" role="textbox" aria-label="Mensagem de boas-vindas"
+                class="card-editable text-[10.5px] sm:text-[11.8px] leading-[1.35] text-slate-700 text-center font-medium"></div>
+
+              <svg class="w-full h-3.5 mt-0.5" viewBox="0 0 240 16" aria-hidden="true">
+                <g id="bottomFlowers"></g>
+              </svg>
+            </div>
+
+            <!-- Bloco O que me deixa feliz -->
+            <div class="happy-card bg-[#cbe5d0] rounded-2xl p-2.5 relative">
+              <div class="font-cute text-[11.5px] sm:text-[13px] font-semibold text-slate-800 mb-1">
+                O que me deixa feliz :
+              </div>
+              <div class="bg-white rounded-xl p-1.5 border border-emerald-200/70">
+                <div id="cardHappy" contenteditable="true" role="textbox" aria-label="O que me deixa feliz"
+                  class="card-editable text-[11px] sm:text-[12px] leading-snug text-slate-700"
+                  data-placeholder="O que te deixa feliz?"></div>
+              </div>
+              <!-- Globo terrestre fofo no canto -->
+              <svg class="w-7 h-7 absolute -bottom-1.5 -right-1 drop-shadow-sm" viewBox="0 0 40 40" aria-hidden="true">
+                <circle cx="20" cy="18" r="11" fill="#9ad4ec" stroke="#3b3342" stroke-width="2" />
+                <path d="M15 12 Q19 15 17 20 Q22 22 24 26 L14 26 Z" fill="#88c48b" />
+                <path d="M23 11 Q28 13 26 18 L22 17 Z" fill="#88c48b" />
+                <path d="M11 24 Q20 33 29 24" fill="none" stroke="#5b6472" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="20" y1="30" x2="20" y2="35" stroke="#5b6472" stroke-width="2.5" />
+                <line x1="14" y1="35" x2="26" y2="35" stroke="#5b6472" stroke-width="2.5" stroke-linecap="round" />
+              </svg>
+            </div>
+
+            <!-- Bloco Favoritos em formato de flor rosa pastel -->
+            <div class="favorites-card relative flex items-center justify-center flex-1 min-h-[155px]">
+              <svg class="w-full h-full max-h-[195px]" viewBox="0 0 240 220" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                <!-- Flor de 5 pétalas suaves -->
+                <path
+                  d="M120 18
+                     C142 18 158 36 156 58
+                     C178 52 204 64 211 86
+                     C218 108 205 130 185 138
+                     C198 158 192 186 172 199
+                     C152 212 128 206 120 188
+                     C112 206 88 212 68 199
+                     C48 186 42 158 55 138
+                     C35 130 22 108 29 86
+                     C36 64 62 52 84 58
+                     C82 36 98 18 120 18 Z"
+                  fill="#f6b8c4"
+                />
+              </svg>
+
+              <div class="absolute inset-0 flex flex-col items-center justify-center px-8 pt-2 text-center">
+                <div class="font-cute text-xs sm:text-sm font-bold text-slate-800 mb-1">
+                  Favoritos:
+                </div>
+                <div id="cardFavorites" contenteditable="true" role="textbox" aria-label="Favoritos"
+                  class="card-editable text-[10.8px] sm:text-[12px] leading-tight text-slate-800 font-medium text-center"
+                  data-placeholder="Seus favoritos..."></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Letras ABC na parte inferior -->
+        <div class="flex items-center justify-center gap-1 mt-1">
+          <span class="pastel-letter text-[28px] sm:text-[34px]" style="color:#f6b8c4;">A</span>
+          <span class="pastel-letter text-[28px] sm:text-[34px]" style="color:#cfe8ee;">B</span>
+          <span class="pastel-letter text-[28px] sm:text-[34px]" style="color:#f9e6a6;">C</span>
+        </div>
+
+        <!-- Crédito estilizado obrigatório no rodapé do card -->
+        <footer class="mt-1 pt-1 border-t border-pink-100/90 text-center">
+          <p class="font-cursive text-[13px] sm:text-[15px] text-rose-500 tracking-wide">
+            Desenvolvido por Professora Adriele Bueno
+          </p>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mensagem Toast (substitui alert) -->
+  <div id="toast" class="toast-msg fixed bottom-5 left-1/2 -translate-x-1/2 opacity-0 pointer-events-none z-50 px-5 py-2.5 rounded-full bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl">
+    Mensagem
+  </div>
+
+  <script>
+    (function () {
+      const DEFAULTS = {
+        name: 'NOME DA PROFESSORA',
+        welcome: 'Olá, turminha! Feliz por ter vocês comigo. Vamos aprender e brincar juntos!',
+        about: 'Amo ensinar, criar atividades divertidas e ajudar cada criança a brilhar.',
+        happy: 'Abraços e ver a turminha aprender.',
+        favorites: 'Cor: rosa\nLivro: histórias\nLanche: delícia'
+      };
+
+      // Elementos do formulário
+      const inputName = document.getElementById('inputName');
+      const inputWelcome = document.getElementById('inputWelcome');
+      const inputAbout = document.getElementById('inputAbout');
+      const inputHappy = document.getElementById('inputHappy');
+      const inputFavorites = document.getElementById('inputFavorites');
+
+      // Elementos do card
+      const curvedNameText = document.getElementById('curvedNameText');
+      const cardWelcome = document.getElementById('cardWelcome');
+      const cardAbout = document.getElementById('cardAbout');
+      const cardHappy = document.getElementById('cardHappy');
+      const cardFavorites = document.getElementById('cardFavorites');
+
+      // Foto e controles
+      const photoInput = document.getElementById('photoInput');
+      const btnRemovePhoto = document.getElementById('btnRemovePhoto');
+      const cardPhotoImage = document.getElementById('cardPhotoImage');
+      const zoomRange = document.getElementById('zoomRange');
+      const posXRange = document.getElementById('posXRange');
+      const posYRange = document.getElementById('posYRange');
+      const zoomLabel = document.getElementById('zoomLabel');
+      const posXLabel = document.getElementById('posXLabel');
+      const posYLabel = document.getElementById('posYLabel');
+
+      // Ações
+      const btnReset = document.getElementById('btnReset');
+      const btnDownloadJpg = document.getElementById('btnDownloadJpg');
+      const cardToExport = document.getElementById('cardToExport');
+
+      // Abas mobile
+      const tabEditor = document.getElementById('tabEditor');
+      const tabPreview = document.getElementById('tabPreview');
+      const editorPanel = document.getElementById('editorPanel');
+      const previewPanel = document.getElementById('previewPanel');
+
+      function resetEditableScroll() {
+        cardToExport.querySelectorAll('textarea, input, [contenteditable="true"]').forEach((field) => {
+          field.scrollLeft = 0;
+          field.scrollTop = 0;
+        });
+      }
+
+      function getFieldValue(field) {
+        return field && field.getAttribute('contenteditable') === 'true' ? field.innerText : field.value;
+      }
+
+      function setFieldValue(field, value) {
+        if (field && field.getAttribute('contenteditable') === 'true') {
+          field.innerText = value;
+        } else if (field) {
+          field.value = value;
+        }
+      }
+
+      function fitCardText(field) {
+        if (!field) return;
+        const computedSize = parseFloat(getComputedStyle(field).fontSize) || 12;
+        const minimumSize = 8;
+        let size = computedSize;
+        field.style.fontSize = `${size}px`;
+        while ((field.scrollHeight > field.clientHeight + 1 || field.scrollWidth > field.clientWidth + 1) && size > minimumSize) {
+          size -= 0.5;
+          field.style.fontSize = `${size}px`;
+        }
+      }
+
+      function fitAllCardText() {
+        [cardWelcome, cardAbout, cardHappy, cardFavorites].forEach(fitCardText);
+      }
+
+      function showToast(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0');
+        }, 2800);
+      }
+
+      // Gera florzinhas coloridas na borda de BEM-VINDOS
+      function renderFlowerStrip(containerId) {
+        const g = document.getElementById(containerId);
+        if (!g) return;
+        const colors = ['#f6b8c4', '#f9e6a6', '#cfe8ee', '#cbe5d0', '#dcd2f5'];
+        let html = '';
+        for (let i = 0; i < 11; i++) {
+          const cx = 12 + i * 21.5;
+          const cy = 8;
+          const color = colors[i % colors.length];
+          html += `
+            <circle cx="${cx - 3}" cy="${cy}" r="2.6" fill="${color}" />
+            <circle cx="${cx + 3}" cy="${cy}" r="2.6" fill="${color}" />
+            <circle cx="${cx}" cy="${cy - 3}" r="2.6" fill="${color}" />
+            <circle cx="${cx}" cy="${cy + 3}" r="2.6" fill="${color}" />
+            <circle cx="${cx}" cy="${cy}" r="2" fill="#fff6b3" />
+          `;
+        }
+        g.innerHTML = html;
+      }
+
+      function applyDefaults() {
+        inputName.value = '';
+        curvedNameText.textContent = DEFAULTS.name;
+
+        inputWelcome.value = DEFAULTS.welcome;
+        setFieldValue(cardWelcome, DEFAULTS.welcome);
+
+        inputAbout.value = DEFAULTS.about;
+        setFieldValue(cardAbout, DEFAULTS.about);
+
+        inputHappy.value = DEFAULTS.happy;
+        setFieldValue(cardHappy, DEFAULTS.happy);
+
+        inputFavorites.value = DEFAULTS.favorites;
+        setFieldValue(cardFavorites, DEFAULTS.favorites);
+      }
+
+      // Sincronização bidirecional entre formulário e card
+      function bindSync(inputEl, cardEl, onUpdate) {
+        inputEl.addEventListener('input', () => {
+          const value = inputEl.value;
+          setFieldValue(cardEl, value);
+          fitCardText(cardEl);
+          if (onUpdate) onUpdate(value);
+        });
+        cardEl.addEventListener('input', () => {
+          const value = getFieldValue(cardEl);
+          inputEl.value = value;
+          fitCardText(cardEl);
+          if (onUpdate) onUpdate(value);
+        });
+      }
+
+      inputName.addEventListener('input', () => {
+        const clean = inputName.value.trim().toUpperCase();
+        curvedNameText.textContent = clean || DEFAULTS.name;
+      });
+
+      bindSync(inputWelcome, cardWelcome);
+      bindSync(inputAbout, cardAbout);
+      bindSync(inputHappy, cardHappy);
+      bindSync(inputFavorites, cardFavorites);
+
+      // Transformação da foto
+      function updatePhotoTransform() {
+        const scale = parseFloat(zoomRange.value) || 1;
+        const x = parseFloat(posXRange.value) || 0;
+        const y = parseFloat(posYRange.value) || 0;
+        zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+        posXLabel.textContent = `${x}px`;
+        posYLabel.textContent = `${y}px`;
+        cardPhotoImage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+      }
+
+      zoomRange.addEventListener('input', updatePhotoTransform);
+      posXRange.addEventListener('input', updatePhotoTransform);
+      posYRange.addEventListener('input', updatePhotoTransform);
+
+      // Carregar foto do celular / computador
+      photoInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          cardPhotoImage.setAttribute('href', event.target.result);
+          cardPhotoImage.style.display = 'block';
+          zoomRange.value = 1;
+          posXRange.value = 0;
+          posYRange.value = 0;
+          updatePhotoTransform();
+          showToast('Foto carregada com sucesso! 🌸');
+        };
+        reader.onerror = () => {
+          showToast('Não foi possível carregar a imagem.');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      btnRemovePhoto.addEventListener('click', () => {
+        photoInput.value = '';
+        cardPhotoImage.setAttribute('href', '');
+        cardPhotoImage.style.display = 'none';
+        zoomRange.value = 1;
+        posXRange.value = 0;
+        posYRange.value = 0;
+        updatePhotoTransform();
+        showToast('Foto removida.');
+      });
+
+      btnReset.addEventListener('click', () => {
+        applyDefaults();
+        btnRemovePhoto.click();
+        showToast('Exemplo restaurado!');
+      });
+
+      // Baixar JPG de alta qualidade
+      btnDownloadJpg.addEventListener('click', async () => {
+        if (typeof html2canvas !== 'function') {
+          showToast('Use Imprimir / Salvar PDF para exportar.');
+          return;
+        }
+
+        btnDownloadJpg.disabled = true;
+        const originalText = btnDownloadJpg.innerHTML;
+        btnDownloadJpg.innerHTML = '<span>⏳</span><span>Gerando JPG...</span>';
+
+        try {
+          resetEditableScroll();
+          const canvas = await html2canvas(cardToExport, {
+            scale: 3,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            onclone: (clonedDocument) => {
+              clonedDocument.querySelectorAll('#cardToExport [contenteditable="true"]').forEach((field) => {
+                const replacement = clonedDocument.createElement('div');
+                Array.from(field.attributes).forEach((attribute) => {
+                  if (attribute.name !== 'contenteditable') {
+                    replacement.setAttribute(attribute.name, attribute.value);
+                  }
+                });
+                replacement.style.height = `${field.getBoundingClientRect().height + 12}px`;
+                replacement.style.minHeight = `${field.getBoundingClientRect().height + 12}px`;
+                replacement.style.overflow = 'visible';
+                replacement.style.whiteSpace = 'pre-wrap';
+                replacement.textContent = field.innerText;
+                field.replaceWith(replacement);
+              });
+            }
+          });
+
+          const link = document.createElement('a');
+          const safeName = (inputName.value.trim() || 'professora')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-');
+          link.download = `conheca-a-${safeName}.jpg`;
+          link.href = canvas.toDataURL('image/jpeg', 0.95);
+          link.click();
+          showToast('Card JPG baixado! 🎉');
+        } catch (err) {
+          showToast('Erro ao gerar JPG. Tente Imprimir / PDF.');
+        } finally {
+          btnDownloadJpg.disabled = false;
+          btnDownloadJpg.innerHTML = originalText;
+        }
+      });
+
+      // Abas no mobile
+      function setMobileTab(mode) {
+        if (window.innerWidth >= 1024) return;
+        if (mode === 'editor') {
+          editorPanel.classList.remove('hidden');
+          previewPanel.classList.add('hidden');
+          tabEditor.className = 'flex-1 py-2.5 px-3 rounded-xl text-sm font-semibold bg-rose-500 text-white shadow-sm transition';
+          tabPreview.className = 'flex-1 py-2.5 px-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-rose-50 transition';
+        } else {
+          editorPanel.classList.add('hidden');
+          previewPanel.classList.remove('hidden');
+          tabPreview.className = 'flex-1 py-2.5 px-3 rounded-xl text-sm font-semibold bg-rose-500 text-white shadow-sm transition';
+          tabEditor.className = 'flex-1 py-2.5 px-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-rose-50 transition';
+        }
+        requestAnimationFrame(fitAllCardText);
+      }
+
+      tabEditor.addEventListener('click', () => setMobileTab('editor'));
+      tabPreview.addEventListener('click', () => setMobileTab('preview'));
+
+      window.addEventListener('resize', () => {
+        if (window.innerWidth >= 1024) {
+          editorPanel.classList.remove('hidden');
+          previewPanel.classList.remove('hidden');
+        }
+        requestAnimationFrame(fitAllCardText);
+      });
+
+      // Inicialização
+      renderFlowerStrip('topFlowers');
+      renderFlowerStrip('bottomFlowers');
+      applyDefaults();
+      updatePhotoTransform();
+      fitAllCardText();
+      resetEditableScroll();
+      requestAnimationFrame(() => {
+        fitAllCardText();
+        resetEditableScroll();
+      });
+    })();
+  </script>
+</body>
+</html>
